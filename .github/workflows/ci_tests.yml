@@ -38,3 +38,24 @@ jobs:
       - name: Run Pytest with Coverage
         run: |
           pytest --cov=spotlift --cov-report=term-missing tests/
+
+  pymc-integration:
+    name: PyMC Live MCMC Integration (ubuntu, 3.12)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install SpotLift with PyMC Extra
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,mmm]"
+
+      - name: Run Live PyMC Integration Tests
+        run: |
+          pytest tests/test_pymc_integration.py -v

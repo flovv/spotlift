@@ -164,4 +164,4 @@ spotlift optimize \
   --out ./mmm_optimized_budget.csv
 ```
 
-See the [CLI Reference](/cli), [Budget & MMM Optimizer](/optimizer), and [Python API Reference](/api-reference) for full parameter details.
+See the runnable notebook [`examples/pymc_twoway_mmm_integration.ipynb`](https://github.com/flovv/spotlift/blob/main/examples/pymc_twoway_mmm_integration.ipynb), the [CLI Reference](/cli), [Budget & MMM Optimizer](/optimizer), and [Python API Reference](/api-reference) for full parameter details.

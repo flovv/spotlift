@@ -65,6 +65,9 @@ dev = [
     "mypy>=1.8.0",
     "ruff>=0.2.0",
 ]
+mmm = [
+    "pymc>=5.10.0",
+]
 
 [project.scripts]
 spotlift = "spotlift.cli:app"

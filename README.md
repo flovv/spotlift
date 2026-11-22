@@ -196,6 +196,8 @@ creative_mmm = sl.disaggregate_mmm_contributions(
 print(creative_mmm[["channel", "creative_id", "spend", "direct_lift_floor", "allocated_mmm_contribution", "implied_multiplier", "mmm_cpiv"]])
 ```
 
+👉 **Runnable PyMC Walkthrough:** See [`examples/pymc_twoway_mmm_integration.ipynb`](https://github.com/flovv/spotlift/blob/main/examples/pymc_twoway_mmm_integration.ipynb) (`pip install "spotlift[mmm]"`).
+
 ---
 
 ## Methodological Foundation & Econometric Transparency
