@@ -38,7 +38,7 @@ spotlift demo
 
 Running Open-Core Diagnostic Attribution Pass:
 ====================================================================================
- SPOTLIFT OPEN-CORE v0.3.2 — CAMPAIGN DIAGNOSTIC SUMMARY
+ SPOTLIFT OPEN-CORE v0.3.3 — CAMPAIGN DIAGNOSTIC SUMMARY
 ====================================================================================
  Broadcast Schedule:        600 spots across 4 stations
  Isolated Single Spots:     502 spots (83.7%) ──► Exact Diurnal Integration
