@@ -61,6 +61,7 @@ def integrate_isolated_spots_batch(
 
         # Policy 1: insufficient coverage
         n_window = i_end - i_start
+        cov_pct = round((n_window / window_minutes) * 100.0, 2) if window_minutes > 0 else 0.0
         if n_window < window_minutes:
             records.append({
                 "spot_id": spot["spot_id"],
@@ -79,6 +80,8 @@ def integrate_isolated_spots_batch(
                 "is_overlapping": False,
                 "collision_cluster_id": None,
                 "attribution_method": "insufficient_coverage",
+                "coverage_pct": cov_pct,
+                "weighting_method": None,
             })
             continue
 
@@ -102,6 +105,8 @@ def integrate_isolated_spots_batch(
                 "is_overlapping": False,
                 "collision_cluster_id": None,
                 "attribution_method": "insufficient_history",
+                "coverage_pct": cov_pct,
+                "weighting_method": None,
             })
             continue
 
@@ -137,6 +142,8 @@ def integrate_isolated_spots_batch(
             "is_overlapping": False,
             "collision_cluster_id": None,
             "attribution_method": "single_spot_diurnal_exact",
+            "coverage_pct": cov_pct,
+            "weighting_method": None,
         })
 
     return records

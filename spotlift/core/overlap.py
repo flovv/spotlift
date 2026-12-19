@@ -77,6 +77,12 @@ def print_diagnostic_banner(
     web_lift: float = 0.0,
     mean_cpiv: float | None = None,
     n_insufficient: int = 0,
+    campaign_cpiv: float | None = None,
+    median_cpiv: float | None = None,
+    eligible_spend: float | None = None,
+    insufficient_spend: float = 0.0,
+    negative_lift_spend: float = 0.0,
+    n_negative_lift: int = 0,
 ) -> None:
     """Prints the structured Rich diagnostic summary and upgrade prompt.
 
@@ -85,19 +91,24 @@ def print_diagnostic_banner(
     if os.getenv("SPOTLIFT_QUIET") == "1":
         return
 
+    from spotlift import __version__
+
     n_attributed = total_spots - n_insufficient
     pct_isolated = (n_isolated / n_attributed * 100.0) if n_attributed > 0 else 0.0
     pct_overlapping = (n_overlapping / n_attributed * 100.0) if n_attributed > 0 else 0.0
-    cpiv_str = f"€ {mean_cpiv:.2f}" if mean_cpiv is not None else "N/A"
+    campaign_cpiv_str = f"€ {campaign_cpiv:.2f}" if campaign_cpiv is not None else "Undefined (non-positive aggregate lift)"
+    median_cpiv_str = f"€ {median_cpiv:.2f}" if median_cpiv is not None else "N/A"
+    mean_cpiv_str = f"€ {mean_cpiv:.2f}" if mean_cpiv is not None else "N/A"
 
     console = Console()
     console.print("=" * 84, style="bold blue")
-    console.print(" SPOTLIFT OPEN-CORE v0.3.1 — CAMPAIGN DIAGNOSTIC SUMMARY", style="bold white on blue")
+    console.print(f" SPOTLIFT OPEN-CORE v{__version__} — CAMPAIGN DIAGNOSTIC SUMMARY", style="bold white on blue")
     console.print("=" * 84, style="bold blue")
     console.print(f" Broadcast Schedule:        {total_spots} spots across {n_channels} stations")
     if n_insufficient > 0:
+        spend_note = f", € {insufficient_spend:,.0f} spend excluded" if insufficient_spend > 0 else ""
         console.print(
-            f" Insufficient Coverage:     {n_insufficient} spots ({n_insufficient / total_spots * 100:.1f}%) ──► Excluded from attribution (no telemetry)",
+            f" Insufficient Coverage:     {n_insufficient} spots ({n_insufficient / total_spots * 100:.1f}%) ──► Excluded from attribution{spend_note}",
             style="yellow",
         )
     console.print(
@@ -109,11 +120,20 @@ def print_diagnostic_banner(
         style="yellow" if n_overlapping > 0 else "white",
     )
     console.print(
-        f" Web (GA4) Observed:        {web_observed:,.0f} | Baseline: {web_baseline:,.0f} | Lift: {web_lift:+,.0f}"
+        f" Web (GA4) Observed:        {web_observed:,.0f} | Baseline: {web_baseline:,.0f} | Signed Lift: {web_lift:+,.0f}"
     )
     console.print(
-        f" Mean Web CPIV:             {cpiv_str} " + ("(⚠️ Distortion risk on colliding spots)" if n_overlapping > 0 else "")
+        f" Campaign CPIV (Blended):   {campaign_cpiv_str}"
+        + (" (⚠️ Overlap allocation assumptions apply)" if n_overlapping > 0 else "")
     )
+    console.print(
+        f" Spot CPIV (Median / Mean): {median_cpiv_str} / {mean_cpiv_str} (positive-lift spots)"
+    )
+    if n_negative_lift > 0:
+        console.print(
+            f" Non-Positive Lift Spots:   {n_negative_lift} spots (€ {negative_lift_spend:,.0f} spend included in Campaign CPIV)",
+            style="dim",
+        )
     console.print("-" * 84, style="blue")
 
     if n_overlapping > 0 or has_amazon or n_insufficient > 0:
@@ -121,14 +141,14 @@ def print_diagnostic_banner(
         warn_idx = 1
         if n_insufficient > 0:
             console.print(
-                f" {warn_idx}. [MISSING COVERAGE] {n_insufficient} spots aired outside telemetry date range or had partial windows.",
+                f" {warn_idx}. [MISSING COVERAGE] {n_insufficient} spots aired outside telemetry range or had truncated response windows.",
                 style="bold yellow",
             )
             warn_idx += 1
         if n_overlapping > 0:
             console.print(
-                f" {warn_idx}. [OVERLAP BIAS] {pct_overlapping:.1f}% of your attributed spots collide within {window_minutes} min. Naive proportional splitting\n"
-                "    over-credits high-spend stations and masks creative wear-out.",
+                f" {warn_idx}. [OVERLAP ALLOCATION] {pct_overlapping:.1f}% of attributed spots overlap within {window_minutes} min. Weighted-share\n"
+                "    splitting assumes lift scales with GRP/cost and cannot separate competing curves without deconvolution.",
                 style="bold yellow",
             )
             warn_idx += 1

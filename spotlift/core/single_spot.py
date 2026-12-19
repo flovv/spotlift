@@ -10,7 +10,10 @@ from spotlift.core.baseline import BaselineFn, compute_diurnal_baseline
 from spotlift.core.conversion import apply_conversion_model
 from spotlift.core.overlap import detect_collision_clusters, print_diagnostic_banner
 from spotlift.core.vectorized import integrate_isolated_spots_batch
-from spotlift.core.weighted_share import integrate_weighted_share_cluster
+from spotlift.core.weighted_share import (
+    integrate_weighted_share_cluster,
+    resolve_cluster_weights,
+)
 
 
 def integrate_isolated_spot(
@@ -50,6 +53,7 @@ def integrate_isolated_spot(
     pod_position = spot.get("pod_position", None)
 
     # Policy 1: Full or partial missing coverage in telemetry
+    cov_pct = round((len(window_idx) / window_minutes) * 100.0, 2) if window_minutes > 0 else 0.0
     if len(window_idx) < window_minutes:
         return {
             "spot_id": spot["spot_id"],
@@ -68,6 +72,8 @@ def integrate_isolated_spot(
             "is_overlapping": False,
             "collision_cluster_id": None,
             "attribution_method": "insufficient_coverage",
+            "coverage_pct": cov_pct,
+            "weighting_method": None,
         }
 
     # Policy 2: Insufficient trailing history for baseline
@@ -90,6 +96,8 @@ def integrate_isolated_spot(
             "is_overlapping": False,
             "collision_cluster_id": None,
             "attribution_method": "insufficient_history",
+            "coverage_pct": cov_pct,
+            "weighting_method": None,
         }
 
     obs_vals = telemetry_series.loc[window_idx].to_numpy(dtype=np.float64)
@@ -121,6 +129,8 @@ def integrate_isolated_spot(
         "is_overlapping": False,
         "collision_cluster_id": None,
         "attribution_method": "single_spot_diurnal_exact",
+        "coverage_pct": cov_pct,
+        "weighting_method": None,
     }
 
 
@@ -131,28 +141,72 @@ def integrate_proportional_fallback(
     alphas: dict[datetime, float],
     window_minutes: int = 8,
     clip_negative: bool = False,
+    custom_weights: Sequence[float] | None = None,
 ) -> list[dict]:
     """Open-core fallback allocator for a cluster of overlapping spots.
 
-    Allocates surplus traffic at each minute proportionally to spot weight:
-        w_k = max(GRP_k, Cost_k, 1.0)
+    Allocates surplus traffic at each minute proportionally to a cluster-consistent
+    weighting method (``grp``, ``cost``, ``equal``, or ``custom``).
     Uses half-open intervals [t0, t0 + window_minutes).
     """
     n_spots = len(cluster_spots)
     cluster_id = cluster_spots["collision_cluster_id"].iloc[0]
 
-    # Pre-calculate active time intervals and weights for each spot
+    weights, weighting_method = resolve_cluster_weights(
+        cluster_spots, custom_weights=custom_weights
+    )
+
+    # Pre-calculate active time intervals and per-spot coverage
     spot_intervals = []
-    weights = []
+    spot_coverage_pct: list[float] = []
+    spot_status: list[str] = []
 
     for _, row in cluster_spots.iterrows():
-        t0 = row["timestamp"].floor("min")
+        t0 = pd.Timestamp(row["timestamp"]).floor("min")
         t_end = t0 + timedelta(minutes=window_minutes)
         spot_intervals.append((t0, t_end, row["spot_id"]))
+        s_idx = telemetry_series.index[
+            (telemetry_series.index >= t0) & (telemetry_series.index < t_end)
+        ]
+        n_present = len(s_idx)
+        cov_pct = round((n_present / window_minutes) * 100.0, 2) if window_minutes > 0 else 0.0
+        spot_coverage_pct.append(cov_pct)
+        if n_present < window_minutes:
+            spot_status.append("insufficient_coverage")
+        elif raw_baseline_series.loc[s_idx].isna().any():
+            spot_status.append("insufficient_history")
+        else:
+            spot_status.append("ok")
+
+    def _make_insufficient(row: pd.Series, reason: str, cov_pct: float) -> dict:
         grp = float(row.get("grp", 0.0)) if pd.notna(row.get("grp")) else 0.0
-        cost = float(row.get("cost", 0.0)) if pd.notna(row.get("cost")) else 0.0
-        w = grp if grp > 0.0 else (cost if cost > 0.0 else 1.0)
-        weights.append(w)
+        duration_sec = int(row.get("duration_sec", 30)) if pd.notna(row.get("duration_sec")) else 30
+        return {
+            "spot_id": row["spot_id"],
+            "timestamp": row["timestamp"],
+            "channel": row["channel"],
+            "creative_id": row["creative_id"],
+            "duration_sec": duration_sec,
+            "cost": float(row["cost"]),
+            "grp": grp,
+            "program_genre": row.get("program_genre", None),
+            "pod_position": row.get("pod_position", None),
+            "baseline_volume": None,
+            "observed_volume": None,
+            "incremental_lift": None,
+            "cpiv": None,
+            "is_overlapping": True,
+            "collision_cluster_id": cluster_id,
+            "attribution_method": reason,
+            "coverage_pct": cov_pct,
+            "weighting_method": weighting_method,
+        }
+
+    if not any(s == "ok" for s in spot_status):
+        return [
+            _make_insufficient(row, spot_status[i], spot_coverage_pct[i])
+            for i, (_, row) in enumerate(cluster_spots.iterrows())
+        ]
 
     min_t = min(t0 for t0, _, _ in spot_intervals)
     max_t = max(t_end for _, t_end, _ in spot_intervals)
@@ -165,64 +219,6 @@ def integrate_proportional_fallback(
         np.mean([alphas.get(row["timestamp"], 1.0) for _, row in cluster_spots.iterrows()])
     )
 
-    results = []
-    # Check if cluster telemetry or baseline is insufficient
-    for i, (_, row) in enumerate(cluster_spots.iterrows()):
-        t0 = row["timestamp"].floor("min")
-        t_end = t0 + timedelta(minutes=window_minutes)
-        s_idx = telemetry_series.index[(telemetry_series.index >= t0) & (telemetry_series.index < t_end)]
-        cost = float(row["cost"])
-        grp = float(row.get("grp", 0.0)) if pd.notna(row.get("grp")) else 0.0
-        duration_sec = int(row.get("duration_sec", 30)) if pd.notna(row.get("duration_sec")) else 30
-        program_genre = row.get("program_genre", None)
-        pod_position = row.get("pod_position", None)
-
-        if len(s_idx) < window_minutes:
-            results.append({
-                "spot_id": row["spot_id"],
-                "timestamp": row["timestamp"],
-                "channel": row["channel"],
-                "creative_id": row["creative_id"],
-                "duration_sec": duration_sec,
-                "cost": cost,
-                "grp": grp,
-                "program_genre": program_genre,
-                "pod_position": pod_position,
-                "baseline_volume": None,
-                "observed_volume": None,
-                "incremental_lift": None,
-                "cpiv": None,
-                "is_overlapping": True,
-                "collision_cluster_id": cluster_id,
-                "attribution_method": "insufficient_coverage",
-            })
-        elif raw_baseline_series.loc[s_idx].isna().any():
-            results.append({
-                "spot_id": row["spot_id"],
-                "timestamp": row["timestamp"],
-                "channel": row["channel"],
-                "creative_id": row["creative_id"],
-                "duration_sec": duration_sec,
-                "cost": cost,
-                "grp": grp,
-                "program_genre": program_genre,
-                "pod_position": pod_position,
-                "baseline_volume": None,
-                "observed_volume": None,
-                "incremental_lift": None,
-                "cpiv": None,
-                "is_overlapping": True,
-                "collision_cluster_id": cluster_id,
-                "attribution_method": "insufficient_history",
-            })
-        else:
-            # We will calculate attribution below
-            pass
-
-    # If any spot failed coverage, return early with marked results
-    if len(results) == n_spots:
-        return results
-
     calibrated_base_series = mean_alpha * raw_baseline_series.loc[cluster_time_idx]
     diff_series = telemetry_series.loc[cluster_time_idx] - calibrated_base_series
     surplus_series = np.maximum(0.0, diff_series) if clip_negative else diff_series
@@ -232,6 +228,8 @@ def integrate_proportional_fallback(
     spot_baseline_vol = [0.0] * n_spots
 
     for t in cluster_time_idx:
+        if pd.isna(calibrated_base_series.loc[t]):
+            continue
         surplus_t = surplus_series.loc[t]
         active_indices = [
             i for i, (t0, t_end, _) in enumerate(spot_intervals)
@@ -244,6 +242,8 @@ def integrate_proportional_fallback(
             obs_t = telemetry_series.loc[t]
 
             for i in active_indices:
+                if spot_status[i] != "ok":
+                    continue
                 share = weights[i] / sum_w
                 spot_attributed_lift[i] += surplus_t * share
                 spot_observed_vol[i] += obs_t * share
@@ -251,6 +251,9 @@ def integrate_proportional_fallback(
 
     valid_results = []
     for i, (_, row) in enumerate(cluster_spots.iterrows()):
+        if spot_status[i] != "ok":
+            valid_results.append(_make_insufficient(row, spot_status[i], spot_coverage_pct[i]))
+            continue
         cost = float(row["cost"])
         lift = spot_attributed_lift[i]
         grp = float(row.get("grp", 0.0)) if pd.notna(row.get("grp")) else 0.0
@@ -274,6 +277,8 @@ def integrate_proportional_fallback(
             "is_overlapping": True,
             "collision_cluster_id": cluster_id,
             "attribution_method": "naive_proportional_fallback",
+            "coverage_pct": spot_coverage_pct[i],
+            "weighting_method": weighting_method,
         })
 
     return valid_results
@@ -442,7 +447,16 @@ def analyze_spots_core(
     web_observed = float(valid_spots["observed_volume"].sum()) if len(valid_spots) > 0 else 0.0
     web_baseline = float(valid_spots["baseline_volume"].sum()) if len(valid_spots) > 0 else 0.0
     web_lift = float(valid_spots["incremental_lift"].sum()) if len(valid_spots) > 0 else 0.0
+
+    eligible_spend = float(valid_spots["cost"].sum()) if len(valid_spots) > 0 else 0.0
+    insufficient_spend = float(insufficient_spots["cost"].sum()) if n_insufficient > 0 else 0.0
+    neg_lift_spots = valid_spots[valid_spots["incremental_lift"] <= 0]
+    n_negative_lift = len(neg_lift_spots)
+    negative_lift_spend = float(neg_lift_spots["cost"].sum()) if n_negative_lift > 0 else 0.0
+
+    campaign_cpiv = (eligible_spend / web_lift) if web_lift > 0 else None
     valid_cpivs = valid_spots["cpiv"].dropna()
+    median_cpiv = float(valid_cpivs.median()) if len(valid_cpivs) > 0 else None
     mean_cpiv = float(valid_cpivs.mean()) if len(valid_cpivs) > 0 else None
 
     print_diagnostic_banner(
@@ -457,6 +471,12 @@ def analyze_spots_core(
         web_lift=web_lift,
         mean_cpiv=mean_cpiv,
         n_insufficient=n_insufficient,
+        campaign_cpiv=campaign_cpiv,
+        median_cpiv=median_cpiv,
+        eligible_spend=eligible_spend,
+        insufficient_spend=insufficient_spend,
+        negative_lift_spend=negative_lift_spend,
+        n_negative_lift=n_negative_lift,
     )
 
     # Preserve original metadata columns from airings if missing from result_df

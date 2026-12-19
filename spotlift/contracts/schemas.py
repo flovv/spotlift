@@ -31,6 +31,8 @@ AttributionMethodType = Literal[
     "insufficient_history",
 ]
 
+WeightingMethodType = Literal["grp", "cost", "equal", "custom"]
+
 
 class AiringLogSchema(BaseModel):
     """Standardized broadcast TV airing log row (Schaltplan)."""
@@ -116,6 +118,8 @@ class SpotAttributionRecord(BaseModel):
     is_overlapping: bool = False
     collision_cluster_id: int | None = None
     attribution_method: AttributionMethodType
+    coverage_pct: float | None = None
+    weighting_method: WeightingMethodType | None = None
     # Session-to-conversion bridge: hourly CR weighted by session volume
     conversion_rate: float | None = None
     key_event_response: float | None = None

@@ -4,6 +4,11 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+from spotlift.core.uncertainty import (
+    detect_identifiability_warnings,
+    summarize_with_uncertainty,
+)
+
 
 def generate_markdown_summary(
     results_df: pd.DataFrame,
@@ -24,25 +29,45 @@ def generate_markdown_summary(
     Returns:
         Formatted Markdown text string.
     """
+    from spotlift import __version__
+
     total_spots = len(results_df)
+    valid_df = results_df[results_df["incremental_lift"].notna()] if "incremental_lift" in results_df.columns else results_df
+    insufficient_df = results_df[results_df["incremental_lift"].isna()] if "incremental_lift" in results_df.columns else results_df.iloc[0:0]
+    n_insufficient = len(insufficient_df)
+
     total_spend = float(results_df["cost"].sum()) if "cost" in results_df.columns else 0.0
-    total_grp = float(results_df["grp"].sum()) if "grp" in results_df.columns else 0.0
-    total_lift = float(results_df["incremental_lift"].sum()) if "incremental_lift" in results_df.columns else 0.0
-    total_baseline = float(results_df["baseline_volume"].sum()) if "baseline_volume" in results_df.columns else 0.0
-    total_observed = float(results_df["observed_volume"].sum()) if "observed_volume" in results_df.columns else 0.0
+    eligible_spend = float(valid_df["cost"].sum()) if "cost" in valid_df.columns else 0.0
+    insufficient_spend = float(insufficient_df["cost"].sum()) if "cost" in insufficient_df.columns else 0.0
 
-    blended_cpiv = (total_spend / total_lift) if total_lift > 0 else None
-    blended_cpiv_str = f"{currency}{blended_cpiv:.2f}" if blended_cpiv is not None else "N/A (Non-positive lift)"
+    neg_lift_df = valid_df[valid_df["incremental_lift"] <= 0] if "incremental_lift" in valid_df.columns else valid_df.iloc[0:0]
+    n_negative_lift = len(neg_lift_df)
+    negative_lift_spend = float(neg_lift_df["cost"].sum()) if "cost" in neg_lift_df.columns else 0.0
 
-    # Collision statistics
-    colliding_spots = int(results_df["is_overlapping"].sum()) if "is_overlapping" in results_df.columns else 0
-    isolated_spots = total_spots - colliding_spots
-    coll_pct = (colliding_spots / total_spots * 100.0) if total_spots > 0 else 0.0
+    total_grp = float(valid_df["grp"].sum()) if "grp" in valid_df.columns else 0.0
+    total_lift = float(valid_df["incremental_lift"].sum()) if "incremental_lift" in valid_df.columns else 0.0
+    total_baseline = float(valid_df["baseline_volume"].sum()) if "baseline_volume" in valid_df.columns else 0.0
+    total_observed = float(valid_df["observed_volume"].sum()) if "observed_volume" in valid_df.columns else 0.0
+
+    blended_cpiv = (eligible_spend / total_lift) if total_lift > 0 else None
+    blended_cpiv_str = f"{currency}{blended_cpiv:.2f}" if blended_cpiv is not None else "Undefined (Non-positive lift)"
+
+    valid_cpivs = valid_df["cpiv"].dropna() if "cpiv" in valid_df.columns else pd.Series(dtype=float)
+    median_spot_cpiv = float(valid_cpivs.median()) if len(valid_cpivs) > 0 else None
+    mean_spot_cpiv = float(valid_cpivs.mean()) if len(valid_cpivs) > 0 else None
+    median_cpiv_str = f"{currency}{median_spot_cpiv:.2f}" if median_spot_cpiv is not None else "N/A"
+    mean_cpiv_str = f"{currency}{mean_spot_cpiv:.2f}" if mean_spot_cpiv is not None else "N/A"
+
+    # Collision statistics (over attributed spots)
+    n_attributed = len(valid_df)
+    colliding_spots = int(valid_df["is_overlapping"].sum()) if "is_overlapping" in valid_df.columns else 0
+    isolated_spots = n_attributed - colliding_spots
+    coll_pct = (colliding_spots / n_attributed * 100.0) if n_attributed > 0 else 0.0
 
     # Conversions tracking check
-    has_conversions = "key_event_response" in results_df.columns and results_df["key_event_response"].dropna().sum() > 0
-    total_conversions = float(results_df["key_event_response"].sum()) if has_conversions else 0.0
-    blended_cpa = (total_spend / total_conversions) if has_conversions and total_conversions > 0 else None
+    has_conversions = "key_event_response" in valid_df.columns and valid_df["key_event_response"].dropna().sum() > 0
+    total_conversions = float(valid_df["key_event_response"].sum()) if has_conversions else 0.0
+    blended_cpa = (eligible_spend / total_conversions) if has_conversions and total_conversions > 0 else None
     blended_cpa_str = f"{currency}{blended_cpa:.2f}" if blended_cpa is not None else "N/A"
 
     # Date range
@@ -50,10 +75,13 @@ def generate_markdown_summary(
     ts_max = results_df["timestamp"].max() if "timestamp" in results_df.columns else None
     date_range_str = f"{str(ts_min)[:10]} to {str(ts_max)[:10]}" if ts_min is not None and ts_max is not None else "N/A"
 
-    # Channel aggregation
+    # Channel aggregation (exclude insufficient spots from spend/lift KPIs)
+    unc_df = summarize_with_uncertainty(results_df, group_col="channel")
+    unc_map = {row["group"]: row for _, row in unc_df.iterrows()} if not unc_df.empty else {}
+
     channel_rows = []
-    if "channel" in results_df.columns:
-        for ch, group in results_df.groupby("channel"):
+    if "channel" in valid_df.columns:
+        for ch, group in valid_df.groupby("channel"):
             ch_spots = len(group)
             ch_spend = float(group["cost"].sum())
             ch_grp = float(group["grp"].sum()) if "grp" in group.columns else 0.0
@@ -61,6 +89,11 @@ def generate_markdown_summary(
             ch_coll = int(group["is_overlapping"].sum()) if "is_overlapping" in group.columns else 0
             ch_cpiv = (ch_spend / ch_lift) if ch_lift > 0 else None
             ch_conv = float(group["key_event_response"].sum()) if has_conversions and "key_event_response" in group.columns else 0.0
+            u = unc_map.get(str(ch), {})
+            ci_low = u.get("ci_low")
+            ci_high = u.get("ci_high")
+            ci_str = f"[{ci_low:+,.0f}, {ci_high:+,.0f}]" if ci_low is not None and ci_high is not None else "N/A"
+            evidence = u.get("evidence", "Insufficient Data")
 
             channel_rows.append({
                 "channel": ch,
@@ -68,6 +101,8 @@ def generate_markdown_summary(
                 "spend": ch_spend,
                 "grp": ch_grp,
                 "lift": ch_lift,
+                "ci_str": ci_str,
+                "evidence": evidence,
                 "cpiv": ch_cpiv,
                 "collision_pct": (ch_coll / ch_spots * 100.0) if ch_spots > 0 else 0.0,
                 "conversions": ch_conv,
@@ -80,7 +115,7 @@ def generate_markdown_summary(
     lines = [
         f"# SpotLift Post-Buy Attribution Summary: {campaign_name}",
         "",
-        f"> **Flight Date Range:** `{date_range_str}` | **Generated:** `{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}` | **Engine:** `SpotLift Open-Core v0.3.0`",
+        f"> **Flight Date Range:** `{date_range_str}` | **Generated:** `{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}` | **Engine:** `SpotLift Open-Core v{__version__}`",
         "",
         "---",
         "",
@@ -88,13 +123,16 @@ def generate_markdown_summary(
         "",
         "| Metric | Value | Econometric Definition |",
         "| :--- | :---: | :--- |",
-        f"| **Total Media Spend** | **{currency}{total_spend:,.2f}** | Net broadcast expenditure across all scheduled airings. |",
-        f"| **Total Spots Analyzed** | **{total_spots:,}** | Clean broadcast logs with validated timestamps and metadata. |",
-        f"| **Total Gross Rating Points (GRP)** | **{total_grp:.1f}** | Cumulative audience rating points across all scheduled airings. |",
+        f"| **Eligible Media Spend** | **{currency}{eligible_spend:,.2f}** | Net broadcast spend across {n_attributed:,} spots with valid telemetry coverage (total schedule: {currency}{total_spend:,.2f}). |",
+        f"| **Total Spots Analyzed** | **{n_attributed:,} / {total_spots:,}** | Spots with complete response-window coverage ({n_insufficient:,} excluded for insufficient coverage/history; {currency}{insufficient_spend:,.2f} spend). |",
+        f"| **Total Gross Rating Points (GRP)** | **{total_grp:.1f}** | Cumulative audience rating points across attributed airings. |",
         f"| **Total Observed Traffic** | **{total_observed:,.0f}** | Cumulative visits measured in the half-open response windows. |",
         f"| **Counterfactual Baseline** | **{total_baseline:,.0f}** | 21-day diurnal rolling median pre-calibrated baseline traffic. |",
         f"| **Attributed Net Visitor Lift** | **{total_lift:+,.1f}** | Unbiased signed lift ($\\sum [Y_t - \\hat{{Y}}_t]$) preserving noise balance. |",
-        f"| **Blended Web CPIV** | **{blended_cpiv_str}** | Net Media Spend / Net Incremental Visitors. |",
+        f"| **Campaign CPIV (Blended)** | **{blended_cpiv_str}** | Eligible Media Spend / Total Signed Incremental Visitors (undefined if aggregate lift ≤ 0). |",
+        f"| **Median Spot CPIV** | **{median_cpiv_str}** | Median CPIV across positive-lift spots (typical positive-performing spot). |",
+        f"| **Mean Spot CPIV** | **{mean_cpiv_str}** | Arithmetic average of defined individual spot CPIVs. |",
+        f"| **Non-Positive Lift Spend** | **{currency}{negative_lift_spend:,.2f}** ({n_negative_lift:,} spots) | Spend on valid spots with lift ≤ 0 (included in Campaign CPIV denominator). |",
     ]
 
     if has_conversions:
@@ -113,37 +151,26 @@ def generate_markdown_summary(
     ])
 
     if has_conversions:
-        lines.append(f"| Station / Channel | Airings | Media Spend | Total GRP | Net Visitor Lift | CPIV ({currency}) | Conv. Lift | Collision Rate | Status |")
-        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |")
+        lines.append(f"| Station / Channel | Airings | Media Spend | Net Visitor Lift | 95% CI | CPIV ({currency}) | Conv. Lift | Evidence |")
+        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |")
     else:
-        lines.append(f"| Station / Channel | Airings | Media Spend | Total GRP | Net Visitor Lift | CPIV ({currency}) | Collision Rate | Status |")
+        lines.append(f"| Station / Channel | Airings | Media Spend | Net Visitor Lift | 95% CI | CPIV ({currency}) | Collision Rate | Evidence |")
         lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |")
 
-    # Benchmarks for status
     for row in channel_rows:
         cpiv_val = row["cpiv"]
         cpiv_disp = f"{currency}{cpiv_val:.2f}" if cpiv_val is not None else "-"
         coll_disp = f"{row['collision_pct']:.1f}%"
 
-        # Actionable recommendation status
-        if cpiv_val is None or row["lift"] <= 0:
-            status = "🔴 **Unprofitable / Inconclusive**"
-        elif blended_cpiv is not None and cpiv_val < (blended_cpiv * 0.85):
-            status = "🟢 **Highly Efficient (Scale)**"
-        elif blended_cpiv is not None and cpiv_val > (blended_cpiv * 1.35):
-            status = "🟡 **Expensive (Prune / Review)**"
-        else:
-            status = "⚪ **Performing At Average**"
-
         if has_conversions:
             lines.append(
-                f"| **{row['channel']}** | {row['spots']} | {currency}{row['spend']:,.0f} | {row['grp']:.1f} | "
-                f"**{row['lift']:+,.1f}** | **{cpiv_disp}** | {row['conversions']:+,.1f} | {coll_disp} | {status} |"
+                f"| **{row['channel']}** | {row['spots']} | {currency}{row['spend']:,.0f} | "
+                f"**{row['lift']:+,.1f}** | {row['ci_str']} | **{cpiv_disp}** | {row['conversions']:+,.1f} | {row['evidence']} |"
             )
         else:
             lines.append(
-                f"| **{row['channel']}** | {row['spots']} | {currency}{row['spend']:,.0f} | {row['grp']:.1f} | "
-                f"**{row['lift']:+,.1f}** | **{cpiv_disp}** | {coll_disp} | {status} |"
+                f"| **{row['channel']}** | {row['spots']} | {currency}{row['spend']:,.0f} | "
+                f"**{row['lift']:+,.1f}** | {row['ci_str']} | **{cpiv_disp}** | {coll_disp} | {row['evidence']} |"
             )
 
     lines.extend([
@@ -156,6 +183,15 @@ def generate_markdown_summary(
         f"- **Overlapping Prime-Time Collisions ({colliding_spots:,} airings / {coll_pct:.1f}%):** Multiple stations airing spots within the same 8-minute window. Evaluated via continuous weighted-share proportional fallback.",
         "",
     ])
+
+    ident_warnings = detect_identifiability_warnings(results_df)
+    if ident_warnings:
+        lines.extend([
+            "> [!WARNING]",
+            f"> **Simultaneous-Spot Identifiability Limitation ({len(ident_warnings)} timestamp(s)):**",
+            "> Two or more spots aired in the exact same minute bucket. Aggregate website traffic alone cannot mathematically separate simultaneous spots with identical response curves without external weighting priors (GRP/cost) or independent reach data.",
+            "",
+        ])
 
     if coll_pct > 20.0:
         lines.extend([

@@ -70,6 +70,7 @@ export default defineConfig({
         text: 'Econometric Methodology',
         items: [
           { text: 'Core Econometrics & Baseline', link: '/methodology' },
+          { text: 'Validation Benchmark & Limitations', link: '/benchmarks' },
           { text: 'Two-Way MMM Integration', link: '/mmm' },
           { text: 'Conversion-Rate Bridge', link: '/conversion-rate-bridge' },
           { text: 'Budget & MMM Optimizer', link: '/optimizer' },

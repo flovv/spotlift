@@ -35,6 +35,11 @@ from spotlift.contracts.schemas import (
     TelemetryStreamSchema,
 )
 from spotlift.core.baseline import BaselineFn, compute_diurnal_baseline, simple_mean_baseline
+from spotlift.core.benchmark import (
+    BenchmarkScenarioResult,
+    benchmark_results_to_dataframe,
+    run_validation_benchmark,
+)
 from spotlift.core.conversion import (
     apply_conversion_model,
     compute_hourly_conversion_rates,
@@ -66,10 +71,16 @@ from spotlift.core.optimizer import (
 )
 from spotlift.core.preflight import PreflightCheck, PreflightResult, validate_campaign_inputs
 from spotlift.core.single_spot import analyze_spots_core
+from spotlift.core.uncertainty import (
+    IdentifiabilityWarning,
+    detect_identifiability_warnings,
+    summarize_with_uncertainty,
+)
 from spotlift.core.vectorized import integrate_isolated_spots_batch
 from spotlift.core.weighted_share import (
     compute_continuous_weighted_share,
     integrate_weighted_share_cluster,
+    resolve_cluster_weights,
 )
 from spotlift.io.fixtures import (
     generate_dach_benchmark_dataset,
@@ -244,9 +255,11 @@ __all__ = [
     "HAS_PRO",
     "AiringLogSchema",
     "BaselineFn",
+    "BenchmarkScenarioResult",
     "BudgetOptimizationResult",
     "CalibrationEvidence",
     "ChannelResponseCurve",
+    "IdentifiabilityWarning",
     "LinearRegressionBaseline",
     "MMMResultsInput",
     "MissingTelemetryGapWarning",
@@ -264,12 +277,14 @@ __all__ = [
     "analyze_spots",
     "apply_conversion_model",
     "attach_pymc_lower_bound",
+    "benchmark_results_to_dataframe",
     "calibrate_response_curves",
     "causal_lower_bound_logp",
     "compute_continuous_weighted_share",
     "compute_diurnal_baseline",
     "compute_hourly_conversion_rates",
     "compute_linear_regression_baseline",
+    "detect_identifiability_warnings",
     "disaggregate_mmm_contributions",
     "estimate_conversion_rate_for_spot",
     "export_causal_lower_bound",
@@ -295,7 +310,10 @@ __all__ = [
     "optimize_budget",
     "optimize_tv_with_mmm",
     "preflight",
+    "resolve_cluster_weights",
+    "run_validation_benchmark",
     "simple_mean_baseline",
+    "summarize_with_uncertainty",
     "validate_campaign_inputs",
     "validate_inputs",
 ]

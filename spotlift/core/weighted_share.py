@@ -123,15 +123,55 @@ def compute_continuous_weighted_share(
     return pct
 
 
+def resolve_cluster_weights(
+    airings: pd.DataFrame,
+    custom_weights: Sequence[float] | None = None,
+) -> tuple[np.ndarray, str]:
+    """Select a single consistent weighting method across an entire collision cluster.
+
+    Prevents mixing incompatible units (e.g., GRPs and monetary spend) within the
+    same cluster. Selection order:
+
+    1. ``"custom"`` — if ``custom_weights`` is supplied (validated finite & > 0).
+    2. ``"grp"`` — if every spot in the cluster has a valid, strictly positive GRP.
+    3. ``"cost"`` — if GRPs are incomplete/non-positive, and every spot has a valid,
+       strictly positive cost.
+    4. ``"equal"`` — fallback assigning weight ``1.0`` to every spot.
+
+    Returns:
+        Tuple of ``(weights_array, weighting_method)``.
+    """
+    n = len(airings)
+    if n == 0:
+        return np.array([], dtype=np.float64), "equal"
+
+    if custom_weights is not None:
+        w = np.asarray(custom_weights, dtype=np.float64)
+        if len(w) != n:
+            raise ValueError(
+                f"Length of custom_weights ({len(w)}) must match cluster size ({n})."
+            )
+        if not np.all(np.isfinite(w)) or np.any(w <= 0.0):
+            raise ValueError("All custom_weights must be finite and strictly positive.")
+        return w, "custom"
+
+    if "grp" in airings.columns:
+        grp_series = pd.to_numeric(airings["grp"], errors="coerce")
+        if grp_series.notna().all() and (grp_series > 0.0).all():
+            return grp_series.to_numpy(dtype=np.float64), "grp"
+
+    if "cost" in airings.columns:
+        cost_series = pd.to_numeric(airings["cost"], errors="coerce")
+        if cost_series.notna().all() and (cost_series > 0.0).all():
+            return cost_series.to_numpy(dtype=np.float64), "cost"
+
+    return np.ones(n, dtype=np.float64), "equal"
+
+
 def _spot_weights(airings: pd.DataFrame) -> np.ndarray:
-    """Extract per-spot weights from GRP or cost (fallback to 1.0)."""
-    weights = []
-    for _, row in airings.iterrows():
-        grp = float(row.get("grp", 0.0)) if pd.notna(row.get("grp")) else 0.0
-        cost = float(row.get("cost", 0.0)) if pd.notna(row.get("cost")) else 0.0
-        w = grp if grp > 0.0 else (cost if cost > 0.0 else 1.0)
-        weights.append(w)
-    return np.array(weights, dtype=np.float64)
+    """Backward-compatible wrapper returning cluster-consistent weights."""
+    weights, _ = resolve_cluster_weights(airings)
+    return weights
 
 
 def integrate_weighted_share_cluster(
@@ -141,29 +181,59 @@ def integrate_weighted_share_cluster(
     alphas: dict[datetime, float],
     window_minutes: int = 8,
     clip_negative: bool = False,
+    custom_weights: Sequence[float] | None = None,
 ) -> list[dict]:
     """Weighted-share continuous-time attribution for a collision cluster.
 
     For each minute ``t`` in the cluster's time range, computes the surplus
     (observed - calibrated_baseline), then splits it among all spots whose
-    windows contain ``t`` proportional to their weights. Accumulates per-spot.
-
-    This is more sophisticated than ``integrate_proportional_fallback`` because
-    it handles the temporal overlap structure exactly — a spot that starts
-    later only absorbs traffic from minutes within its own window, not from
-    the full cluster range.
+    windows contain ``t`` proportional to their cluster-consistent weights.
+    Accumulates per-spot and validates minute-level window coverage for every
+    spot so truncated telemetry exports are flagged as ``insufficient_coverage``.
     """
     n_spots = len(cluster_spots)
     cluster_id = cluster_spots["collision_cluster_id"].iloc[0]
 
-    # Per-spot time intervals and weights
-    spot_intervals = []
-    weights = _spot_weights(cluster_spots)
+    # Per-spot time intervals, minute coverage, and cluster-consistent weights
+    spot_intervals: list[tuple[pd.Timestamp, pd.Timestamp]] = []
+    spot_coverage_pct: list[float] = []
+    spot_status: list[str] = []  # "ok", "insufficient_coverage", or "insufficient_history"
+    weights, weighting_method = resolve_cluster_weights(
+        cluster_spots, custom_weights=custom_weights
+    )
 
     for _, row in cluster_spots.iterrows():
         t0 = pd.Timestamp(row["timestamp"]).floor("min")
         t_end = t0 + timedelta(minutes=window_minutes)
         spot_intervals.append((t0, t_end))
+
+        spot_idx = telemetry_series.index[
+            (telemetry_series.index >= t0) & (telemetry_series.index < t_end)
+        ]
+        n_present = len(spot_idx)
+        cov_pct = round((n_present / window_minutes) * 100.0, 2) if window_minutes > 0 else 0.0
+        spot_coverage_pct.append(cov_pct)
+
+        if n_present < window_minutes:
+            spot_status.append("insufficient_coverage")
+        elif raw_baseline_series.loc[spot_idx].isna().any():
+            spot_status.append("insufficient_history")
+        else:
+            spot_status.append("ok")
+
+    # If no spot in the cluster has valid coverage & history, return early
+    if not any(status == "ok" for status in spot_status):
+        return [
+            _insufficient_record(
+                row,
+                cluster_id,
+                window_minutes,
+                spot_status[k],
+                coverage_pct=spot_coverage_pct[k],
+                weighting_method=weighting_method,
+            )
+            for k, (_, row) in enumerate(cluster_spots.iterrows())
+        ]
 
     min_t = min(t0 for t0, _ in spot_intervals)
     max_t = max(t_end for _, t_end in spot_intervals)
@@ -173,28 +243,14 @@ def integrate_weighted_share_cluster(
         (telemetry_series.index >= min_t) & (telemetry_series.index < max_t)
     ]
 
-    if len(cluster_idx) == 0:
-        # No telemetry in cluster range — return insufficient coverage
-        return [
-            _insufficient_record(row, cluster_id, window_minutes, "insufficient_coverage")
-            for _, row in cluster_spots.iterrows()
-        ]
-
-    # Check for insufficient baseline
-    base_vals = raw_baseline_series.loc[cluster_idx]
-    if base_vals.isna().any():
-        return [
-            _insufficient_record(row, cluster_id, window_minutes, "insufficient_history")
-            for _, row in cluster_spots.iterrows()
-        ]
-
     # Mean alpha for the cluster
     mean_alpha = float(
         np.mean([alphas.get(row["timestamp"], 1.0) for _, row in cluster_spots.iterrows()])
     )
 
-    # Compute calibrated baseline and surplus at each minute
-    calibrated_base = mean_alpha * base_vals.to_numpy(dtype=np.float64)
+    # Compute calibrated baseline and surplus at each available minute
+    base_vals = raw_baseline_series.loc[cluster_idx].to_numpy(dtype=np.float64)
+    calibrated_base = mean_alpha * base_vals
     obs_vals = telemetry_series.loc[cluster_idx].to_numpy(dtype=np.float64)
     diff = obs_vals - calibrated_base
     surplus = np.maximum(0.0, diff) if clip_negative else diff
@@ -212,28 +268,20 @@ def integrate_weighted_share_cluster(
     active_weights = np.where(active_mask, weights[np.newaxis, :], 0.0)
     sum_weights = active_weights.sum(axis=1)  # shape (n_minutes,)
 
-    # Avoid division by zero
-    valid_minutes = sum_weights > 0
-    if not np.any(valid_minutes):
-        return [
-            _insufficient_record(row, cluster_id, window_minutes, "insufficient_coverage")
-            for _, row in cluster_spots.iterrows()
-        ]
-
     # Compute per-minute, per-spot share: surplus[t] * w_k / sum_w[t]
     per_spot_lift = np.zeros(n_spots, dtype=np.float64)
     per_spot_obs = np.zeros(n_spots, dtype=np.float64)
     per_spot_base = np.zeros(n_spots, dtype=np.float64)
 
     for i in range(len(cluster_idx)):
-        if not valid_minutes[i]:
-            continue
         sw = sum_weights[i]
+        if sw <= 0 or np.isnan(base_vals[i]):
+            continue
         s = surplus[i]
         o = obs_vals[i]
         b = calibrated_base[i]
         for k in range(n_spots):
-            if active_mask[i, k]:
+            if active_mask[i, k] and spot_status[k] == "ok":
                 share = weights[k] / sw
                 per_spot_lift[k] += s * share
                 per_spot_obs[k] += o * share
@@ -242,6 +290,19 @@ def integrate_weighted_share_cluster(
     # Build result records
     results = []
     for k, (_, row) in enumerate(cluster_spots.iterrows()):
+        if spot_status[k] != "ok":
+            results.append(
+                _insufficient_record(
+                    row,
+                    cluster_id,
+                    window_minutes,
+                    spot_status[k],
+                    coverage_pct=spot_coverage_pct[k],
+                    weighting_method=weighting_method,
+                )
+            )
+            continue
+
         cost = float(row["cost"])
         grp = float(row.get("grp", 0.0)) if pd.notna(row.get("grp")) else 0.0
         duration_sec = int(row.get("duration_sec", 30)) if pd.notna(row.get("duration_sec")) else 30
@@ -267,6 +328,8 @@ def integrate_weighted_share_cluster(
             "is_overlapping": True,
             "collision_cluster_id": cluster_id,
             "attribution_method": "weighted_share_attribution",
+            "coverage_pct": spot_coverage_pct[k],
+            "weighting_method": weighting_method,
         })
 
     return results
@@ -277,6 +340,8 @@ def _insufficient_record(
     cluster_id: int,
     window_minutes: int,
     reason: str,
+    coverage_pct: float = 0.0,
+    weighting_method: str | None = None,
 ) -> dict:
     """Build an insufficient-coverage or insufficient-history record."""
     grp = float(row.get("grp", 0.0)) if pd.notna(row.get("grp")) else 0.0
@@ -298,4 +363,6 @@ def _insufficient_record(
         "is_overlapping": True,
         "collision_cluster_id": cluster_id,
         "attribution_method": reason,
+        "coverage_pct": coverage_pct,
+        "weighting_method": weighting_method,
     }

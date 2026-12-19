@@ -9,11 +9,11 @@
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-tv--to--web--measurement-purple)](https://skills.sh/flovv/spotlift/tv-to-web-measurement)
 [![skills.sh](https://img.shields.io/badge/skills.sh-tv--to--web--measurement-black)](https://skills.sh/flovv/spotlift/tv-to-web-measurement)
 
-**Measure the causal lift of Linear TV advertising on web traffic (GA4) and Amazon sales (AMC) — without sending raw data to a third-party SaaS.**
+**Estimate the immediate incremental website and Amazon response associated with Linear TV advertising using minute-level traffic data, transparent statistical models, and local processing.**
 
-SpotLift runs locally in your Python environment: feed it a TV airing log and minute-level web telemetry, and it computes per-spot incremental visitor lift, cost-per-incremental-visit (CPIV), conversion-rate-bridged key events, and prime-time collision deconvolution. No pixels, no SaaS contracts, no data leakage.
+SpotLift runs locally in your Python environment: feed it a TV airing log and minute-level web telemetry, and it computes per-spot incremental visitor response, campaign and spot-level CPIV, conversion-rate-bridged key events, and prime-time collision diagnostics. No pixels, no SaaS contracts, no data leakage.
 
-SpotLift is a agent-ready econometric engine engineered to measure the immediate visitor response of **Linear TV** broadcast airings against minute-level **Google Analytics 4 (GA4)** web traffic and **Amazon Marketing Cloud (AMC)** sales metrics.
+SpotLift is an agent-ready econometric engine engineered to estimate the immediate visitor response associated with **Linear TV** broadcast airings against minute-level **Google Analytics 4 (GA4)** web traffic and **Amazon Marketing Cloud (AMC)** sales metrics.
 
 ---
 
@@ -38,13 +38,14 @@ spotlift demo
 
 Running Open-Core Diagnostic Attribution Pass:
 ====================================================================================
- SPOTLIFT OPEN-CORE v0.2.0 — CAMPAIGN DIAGNOSTIC SUMMARY
+ SPOTLIFT OPEN-CORE v0.3.2 — CAMPAIGN DIAGNOSTIC SUMMARY
 ====================================================================================
  Broadcast Schedule:        600 spots across 4 stations
  Isolated Single Spots:     502 spots (83.7%) ──► Exact Diurnal Integration
  Overlapping Collisions:    98 spots (16.3%) collide within 8-min window
- Web (GA4) Observed:        1,284,520 | Baseline: 1,142,300 | Lift: +142,220
- Mean Web CPIV (Naive):     € 10.45 (⚠️ High distortion risk on colliding spots)
+ Web (GA4) Observed:        1,284,520 | Baseline: 1,142,300 | Signed Lift: +142,220
+ Campaign CPIV (Blended):   € 10.45 (⚠️ Overlap allocation assumptions apply)
+ Spot CPIV (Median / Mean): € 10.12 / € 11.34 (positive-lift spots)
 ------------------------------------------------------------------------------------
 ✔ Saved Attributed Spots to: demo_data/attributed_spots.csv
 ```
@@ -315,7 +316,9 @@ File format: `.csv` or `.parquet`.
 | `conversion_rate` | Hourly conversion rate weighted by sessions, ±1h neighborhood (when `apply_cr_model=True` and conversions present) |
 | `key_event_response` | Estimated conversions: `incremental_lift × conversion_rate` |
 | `is_overlapping`, `collision_cluster_id` | Collision detection flags |
-| `attribution_method` | `single_spot_diurnal_exact`, `naive_proportional_fallback`, `insufficient_coverage`, or `insufficient_history` |
+| `attribution_method` | `single_spot_diurnal_exact`, `weighted_share_attribution`, `naive_proportional_fallback`, `insufficient_coverage`, or `insufficient_history` |
+| `coverage_pct` | Percentage of expected response-window minutes present in telemetry (`100.0` for complete windows; `< 100.0` flagged `insufficient_coverage`) |
+| `weighting_method` | Consistent cluster-level weighting method used for overlapping spots (`grp`, `cost`, `equal`, `custom`, or `None` for isolated spots) |
 
 ---
 

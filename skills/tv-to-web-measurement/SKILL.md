@@ -21,7 +21,6 @@ Measures high-frequency Linear TV incremental response on web traffic (GA4), cus
 > **Division of Responsibilities:**
 > * **The Engine (`spotlift` / `spotlift_pro`) calculates results:** Never write custom integration loops, ad-hoc regressions, or heuristic baseline algorithms. Always call `sl.analyze_spots()`, `sl.analyze_omnichannel_pro()`, or `analyze_amc_spot_conversions()`.
 > * **The Agent validates and explains results:** Inspect input data, map schema columns, reshape wide GA4 telemetry, invoke SpotLift, and provide clear strategic business explanations.
-> * **Workspace hygiene:** Never run unconstrained recursive directory scans (`Get-ChildItem -Recurse` or `find .`) that traverse `.venv` or `node_modules`.
 
 ---
 
@@ -34,9 +33,8 @@ print(sl.is_pro_available())  # True if spotlift_pro is installed
 ```
 
 SpotLift Pro requires a license key:
-- **Environment Variable:** `os.environ["SPOTLIFT_API_KEY"] = "SL_..."`
-- **Parameter:** Pass `api_key="SL_..."` directly into `analyze_omnichannel_pro()`.
-- **Local Dev / Evaluation Key:** If testing locally without production Polar credentials, the workspace machine cache accepts `SL_TEST_PRO_COMMERCIAL_VALID_KEY_12345` or `SL_TEST_AGENCY_PRO_KEY`.
+- **Environment Variable:** `os.environ["SPOTLIFT_API_KEY"] = "SL_PRO_..."`
+- **Parameter:** Pass `api_key="SL_PRO_..."` directly into `analyze_omnichannel_pro()`.
 
 ---
 
@@ -177,7 +175,7 @@ Use when overlapping collisions are present, or when client decks (HTML/Excel), 
 import os
 import spotlift as sl
 
-os.environ["SPOTLIFT_API_KEY"] = "SL_TEST_PRO_COMMERCIAL_VALID_KEY_12345"
+os.environ["SPOTLIFT_API_KEY"] = "SL_PRO_YOUR_LICENSE_KEY"
 
 pro_results = sl.analyze_omnichannel_pro(
     airings=airings_df,
@@ -276,6 +274,8 @@ print(creative_mmm[["channel", "creative_id", "spend", "direct_lift_floor", "all
 | `conversion_rate`, `key_event_response` | Primary hourly conversion rate & attributed conversions | Both |
 | `cr_<event>`, `response_<event>` | Per-event CR & attributed conversions (when `conversions_source` is a list) | Both |
 | `is_overlapping`, `collision_cluster_id` | Overlap collision flags | Both |
+| `coverage_pct` | % of expected response-window minutes present in telemetry | Both |
+| `weighting_method` | Cluster-level weighting method (`grp`, `cost`, `equal`, `custom`, or `None`) | Open-Core |
 | `attribution_method` | `single_spot_diurnal_exact` (isolated) | Both |
 | | `weighted_share_attribution` (overlapping collisions) | Open-Core |
 | | `pro_em_shifted_gamma` (EM kernel deconvolution) | SpotLift Pro |

@@ -365,7 +365,8 @@ def run(
     summary_table.add_column("CPIV", justify="right")
     summary_table.add_column("Collision Rate", justify="right")
 
-    for ch, grp in res_df.groupby("channel"):
+    valid_res_df = res_df[res_df["incremental_lift"].notna()] if "incremental_lift" in res_df.columns else res_df
+    for ch, grp in valid_res_df.groupby("channel"):
         ch_spend = float(grp["cost"].sum())
         ch_lift = float(grp["incremental_lift"].sum())
         ch_cpiv = (ch_spend / ch_lift) if ch_lift > 0 else None
