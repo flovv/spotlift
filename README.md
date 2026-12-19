@@ -16,6 +16,8 @@ When a television commercial airs, people pick up their phones within minutes. M
 
 No tracking pixels. No third-party data transfer. No annual lock-in.
 
+**[View interactive demo](https://flovv.github.io/spotlift/demo/)** · Synthetic campaign · No installation
+
 ---
 
 ## First, one uncomfortable fact about TV attribution

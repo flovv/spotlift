@@ -7,11 +7,11 @@ hero:
   tagline: "Python-native econometric attribution for minute-by-minute GA4 web spikes and delayed Amazon AMC retail conversion halo."
   actions:
     - theme: brand
+      text: View interactive demo
+      link: https://flovv.github.io/spotlift/demo/
+    - theme: alt
       text: Get Started (5 Min)
       link: /quickstart
-    - theme: alt
-      text: Two-Way MMM Bridge
-      link: /mmm
     - theme: alt
       text: Econometric Methodology
       link: /methodology
