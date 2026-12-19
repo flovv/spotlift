@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "spotlift"
-version = "0.3.3"
+version = "0.3.4"
 description = "High-frequency Linear TV attribution engine — estimate incremental TV response on GA4 and Amazon AMC locally"
 readme = "README.md"
 license = { text = "MIT" }

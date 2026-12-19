@@ -8,6 +8,7 @@ import pandas as pd
 
 from spotlift.core.baseline import BaselineFn, compute_diurnal_baseline
 from spotlift.core.conversion import apply_conversion_model
+from spotlift.core.metrics import compute_campaign_kpis
 from spotlift.core.overlap import detect_collision_clusters, print_diagnostic_banner
 from spotlift.core.vectorized import integrate_isolated_spots_batch
 from spotlift.core.weighted_share import (
@@ -435,48 +436,27 @@ def analyze_spots_core(
     if "channel_source" in web_telemetry.columns:
         has_amazon = bool((web_telemetry["channel_source"].str.startswith("amz_")).any())
 
-    # Summary metrics: only include spots with valid (non-insufficient) attribution
-    total_spots = len(result_df)
-    valid_spots = result_df[result_df["incremental_lift"].notna()]
-    insufficient_spots = result_df[result_df["incremental_lift"].isna()]
-    n_insufficient = len(insufficient_spots)
-
-    n_channels = int(valid_spots["channel"].nunique()) if len(valid_spots) > 0 else 0
-    n_isolated = int((~valid_spots["is_overlapping"]).sum()) if len(valid_spots) > 0 else 0
-    n_overlapping = int(valid_spots["is_overlapping"].sum()) if len(valid_spots) > 0 else 0
-    web_observed = float(valid_spots["observed_volume"].sum()) if len(valid_spots) > 0 else 0.0
-    web_baseline = float(valid_spots["baseline_volume"].sum()) if len(valid_spots) > 0 else 0.0
-    web_lift = float(valid_spots["incremental_lift"].sum()) if len(valid_spots) > 0 else 0.0
-
-    eligible_spend = float(valid_spots["cost"].sum()) if len(valid_spots) > 0 else 0.0
-    insufficient_spend = float(insufficient_spots["cost"].sum()) if n_insufficient > 0 else 0.0
-    neg_lift_spots = valid_spots[valid_spots["incremental_lift"] <= 0]
-    n_negative_lift = len(neg_lift_spots)
-    negative_lift_spend = float(neg_lift_spots["cost"].sum()) if n_negative_lift > 0 else 0.0
-
-    campaign_cpiv = (eligible_spend / web_lift) if web_lift > 0 else None
-    valid_cpivs = valid_spots["cpiv"].dropna()
-    median_cpiv = float(valid_cpivs.median()) if len(valid_cpivs) > 0 else None
-    mean_cpiv = float(valid_cpivs.mean()) if len(valid_cpivs) > 0 else None
+    # Summary metrics: delegate to shared KPI helper
+    kpis = compute_campaign_kpis(result_df)
 
     print_diagnostic_banner(
-        total_spots=total_spots,
-        n_channels=n_channels,
-        n_isolated=n_isolated,
-        n_overlapping=n_overlapping,
+        total_spots=kpis["total_spots"],
+        n_channels=kpis["n_channels"],
+        n_isolated=kpis["n_isolated"],
+        n_overlapping=kpis["n_overlapping"],
         window_minutes=window_minutes,
         has_amazon=has_amazon,
-        web_observed=web_observed,
-        web_baseline=web_baseline,
-        web_lift=web_lift,
-        mean_cpiv=mean_cpiv,
-        n_insufficient=n_insufficient,
-        campaign_cpiv=campaign_cpiv,
-        median_cpiv=median_cpiv,
-        eligible_spend=eligible_spend,
-        insufficient_spend=insufficient_spend,
-        negative_lift_spend=negative_lift_spend,
-        n_negative_lift=n_negative_lift,
+        web_observed=kpis["web_observed"],
+        web_baseline=kpis["web_baseline"],
+        web_lift=kpis["incremental_web_lift"],
+        mean_cpiv=kpis["mean_cpiv"],
+        n_insufficient=kpis["n_insufficient"],
+        campaign_cpiv=kpis["campaign_cpiv"],
+        median_cpiv=kpis["median_cpiv"],
+        eligible_spend=kpis["eligible_spend"],
+        insufficient_spend=kpis["insufficient_spend"],
+        negative_lift_spend=kpis["negative_lift_spend"],
+        n_negative_lift=kpis["n_negative_lift"],
     )
 
     # Preserve original metadata columns from airings if missing from result_df

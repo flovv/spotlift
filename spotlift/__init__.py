@@ -49,6 +49,7 @@ from spotlift.core.linear_regression_baseline import (
     LinearRegressionBaseline,
     compute_linear_regression_baseline,
 )
+from spotlift.core.metrics import compute_campaign_kpis, evaluate_window_coverage
 from spotlift.core.mmm import (
     CalibrationEvidence,
     MMMResultsInput,
@@ -99,7 +100,7 @@ from spotlift.pro.bridge import (
 )
 from spotlift.pro.installer import install_pro
 
-__version__ = "0.3.3"
+__version__ = "0.3.4"
 
 
 def analyze_spots(
@@ -280,6 +281,7 @@ __all__ = [
     "benchmark_results_to_dataframe",
     "calibrate_response_curves",
     "causal_lower_bound_logp",
+    "compute_campaign_kpis",
     "compute_continuous_weighted_share",
     "compute_diurnal_baseline",
     "compute_hourly_conversion_rates",
@@ -287,6 +289,7 @@ __all__ = [
     "detect_identifiability_warnings",
     "disaggregate_mmm_contributions",
     "estimate_conversion_rate_for_spot",
+    "evaluate_window_coverage",
     "export_causal_lower_bound",
     "export_meridian_package",
     "export_mmm_priors",

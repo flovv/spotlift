@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+from spotlift.core.metrics import compute_campaign_kpis
 from spotlift.core.uncertainty import (
     detect_identifiability_warnings,
     summarize_with_uncertainty,
@@ -31,37 +32,35 @@ def generate_markdown_summary(
     """
     from spotlift import __version__
 
-    total_spots = len(results_df)
+    kpis = compute_campaign_kpis(results_df)
+    total_spots = kpis["total_spots"]
     valid_df = results_df[results_df["incremental_lift"].notna()] if "incremental_lift" in results_df.columns else results_df
-    insufficient_df = results_df[results_df["incremental_lift"].isna()] if "incremental_lift" in results_df.columns else results_df.iloc[0:0]
-    n_insufficient = len(insufficient_df)
+    n_insufficient = kpis["n_insufficient"]
 
-    total_spend = float(results_df["cost"].sum()) if "cost" in results_df.columns else 0.0
-    eligible_spend = float(valid_df["cost"].sum()) if "cost" in valid_df.columns else 0.0
-    insufficient_spend = float(insufficient_df["cost"].sum()) if "cost" in insufficient_df.columns else 0.0
+    total_spend = kpis["total_cost"]
+    eligible_spend = kpis["eligible_spend"]
+    insufficient_spend = kpis["insufficient_spend"]
 
-    neg_lift_df = valid_df[valid_df["incremental_lift"] <= 0] if "incremental_lift" in valid_df.columns else valid_df.iloc[0:0]
-    n_negative_lift = len(neg_lift_df)
-    negative_lift_spend = float(neg_lift_df["cost"].sum()) if "cost" in neg_lift_df.columns else 0.0
+    n_negative_lift = kpis["n_negative_lift"]
+    negative_lift_spend = kpis["negative_lift_spend"]
 
-    total_grp = float(valid_df["grp"].sum()) if "grp" in valid_df.columns else 0.0
-    total_lift = float(valid_df["incremental_lift"].sum()) if "incremental_lift" in valid_df.columns else 0.0
-    total_baseline = float(valid_df["baseline_volume"].sum()) if "baseline_volume" in valid_df.columns else 0.0
-    total_observed = float(valid_df["observed_volume"].sum()) if "observed_volume" in valid_df.columns else 0.0
+    total_grp = kpis["total_grp"]
+    total_lift = kpis["incremental_web_lift"]
+    total_baseline = kpis["web_baseline"]
+    total_observed = kpis["web_observed"]
 
-    blended_cpiv = (eligible_spend / total_lift) if total_lift > 0 else None
+    blended_cpiv = kpis["campaign_cpiv"]
     blended_cpiv_str = f"{currency}{blended_cpiv:.2f}" if blended_cpiv is not None else "Undefined (Non-positive lift)"
 
-    valid_cpivs = valid_df["cpiv"].dropna() if "cpiv" in valid_df.columns else pd.Series(dtype=float)
-    median_spot_cpiv = float(valid_cpivs.median()) if len(valid_cpivs) > 0 else None
-    mean_spot_cpiv = float(valid_cpivs.mean()) if len(valid_cpivs) > 0 else None
+    median_spot_cpiv = kpis["median_cpiv"]
+    mean_spot_cpiv = kpis["mean_cpiv"]
     median_cpiv_str = f"{currency}{median_spot_cpiv:.2f}" if median_spot_cpiv is not None else "N/A"
     mean_cpiv_str = f"{currency}{mean_spot_cpiv:.2f}" if mean_spot_cpiv is not None else "N/A"
 
     # Collision statistics (over attributed spots)
-    n_attributed = len(valid_df)
-    colliding_spots = int(valid_df["is_overlapping"].sum()) if "is_overlapping" in valid_df.columns else 0
-    isolated_spots = n_attributed - colliding_spots
+    n_attributed = kpis["attributed_spots"]
+    colliding_spots = kpis["n_overlapping"]
+    isolated_spots = kpis["n_isolated"]
     coll_pct = (colliding_spots / n_attributed * 100.0) if n_attributed > 0 else 0.0
 
     # Conversions tracking check

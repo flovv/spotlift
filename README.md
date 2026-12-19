@@ -38,7 +38,7 @@ spotlift demo
 
 Running Open-Core Diagnostic Attribution Pass:
 ====================================================================================
- SPOTLIFT OPEN-CORE v0.3.3 — CAMPAIGN DIAGNOSTIC SUMMARY
+ SPOTLIFT OPEN-CORE v0.3.4 — CAMPAIGN DIAGNOSTIC SUMMARY
 ====================================================================================
  Broadcast Schedule:        600 spots across 4 stations
  Isolated Single Spots:     502 spots (83.7%) ──► Exact Diurnal Integration
@@ -149,10 +149,10 @@ results.print_summary()
 
 ## 🔄 Two-Way Media Mix Modeling (MMM) Integration: PyMC-Marketing, Robyn & Meridian
 
-High-frequency minute-level attribution (0–8 min window) measures a **causal direct-response signal**, which systematically under-reports total long-term TV contribution (brand equity, delayed word-of-mouth, retail halo). Conversely, weekly **Media Mix Models (MMM)** recover macro saturation curves and total carryover lift, but cannot separate 60+ collinear TV stations $\times$ creatives. SpotLift connects both worlds via an **asymmetric two-way bridge**:
+High-frequency minute-level attribution (0–8 min window) measures an **estimated immediate response** (short-term direct signal), which omits longer-term TV contribution (brand equity, delayed word-of-mouth, retail halo) while remaining sensitive to minute-level confounding. Conversely, weekly **Media Mix Models (MMM)** recover macro saturation curves and total carryover lift, but cannot separate 60+ collinear TV stations $\times$ creatives. SpotLift connects both worlds via an **asymmetric two-way bridge**:
 
-### 1. SpotLift → MMM: Causal Lower-Bound & Latent Share Calibration
-Instead of pretending a 0–8 minute spike equals total TV lift—or silently multiplying it by $\frac{1}{1 - \lambda}$—SpotLift treats high-frequency attribution strictly as an **observational causal lower bound** (`carryover_mode="none"` by default), with **cluster-block bootstrap + Empirical-Bayes variance pooling** and explicit model-discrepancy error (`discrepancy_rel`):
+### 1. SpotLift → MMM: Conditional Lower-Bound & Latent Share Calibration
+Instead of pretending a 0–8 minute spike equals total TV lift—or silently multiplying it by $\frac{1}{1 - \lambda}$—SpotLift treats high-frequency attribution as a **conditional lower-bound assumption** (`carryover_mode="none"` by default; valid when unflagged positive confounding does not dominate), with **cluster-block bootstrap + Empirical-Bayes variance pooling** and explicit model-discrepancy error (`discrepancy_rel`):
 
 ```python
 import spotlift as sl
@@ -208,7 +208,7 @@ print(creative_mmm[["channel", "creative_id", "spend", "direct_lift_floor", "all
 > **Short-Term Response is Tactical, Not Total Campaign ROI:**
 > SpotLift measures the **immediate visitor lift** arriving on your site within 5–15 minutes of a spot airing. This direct-response metric is essential for tactical post-buy decisions (optimizing station mix, daypart efficiency, and creative rotation).
 > 
-> However, **immediate web lift is NOT total TV ROI**. Television generates substantial delayed word-of-mouth, brand equity, retail sales (physical retail and Amazon), and durable baseline traffic over weeks and months. Full causal campaign ROI should be evaluated using aggregate econometric methods such as Marketing Mix Modeling (MMM) or randomized geo-holdout experiments.
+> However, **immediate web lift is NOT total TV ROI**. Television generates substantial delayed word-of-mouth, brand equity, retail sales (physical retail and Amazon), and durable baseline traffic over weeks and months. Stronger causal campaign ROI claims should be supported by aggregate econometric designs such as Marketing Mix Modeling (MMM) or randomized geo-holdout experiments.
 
 ### 2. Unbiased Signed Lift Accounting & Holdout Control Proof
 Standard commercial attribution tools commonly clip negative minute differences to zero: $\max(0, Y_t - \hat{Y}_t)$. By Jensen's inequality, non-linear rectification turns zero-mean background traffic noise into strictly positive phantom lift ($\mathbb{E}[\max(0, \epsilon)] \approx 0.4\sigma$). 

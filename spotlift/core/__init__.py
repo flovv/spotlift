@@ -3,6 +3,7 @@ from spotlift.core.baseline import (
     compute_diurnal_baseline,
     simple_mean_baseline,
 )
+from spotlift.core.metrics import compute_campaign_kpis, evaluate_window_coverage
 from spotlift.core.mmm import (
     CalibrationEvidence,
     MMMResultsInput,
@@ -45,10 +46,12 @@ __all__ = [
     "attach_pymc_lower_bound",
     "calibrate_response_curves",
     "causal_lower_bound_logp",
+    "compute_campaign_kpis",
     "compute_continuous_weighted_share",
     "compute_diurnal_baseline",
     "detect_collision_clusters",
     "disaggregate_mmm_contributions",
+    "evaluate_window_coverage",
     "export_causal_lower_bound",
     "export_mmm_priors",
     "export_pymc_lift_test",

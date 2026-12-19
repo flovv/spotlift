@@ -1,7 +1,7 @@
 ---
 name: tv-to-web-measurement
 description: Measure Linear TV lift from airings and GA4 telemetry using SpotLift (Open-Core) and SpotLift Pro.
-version: 0.3.3
+version: 0.3.4
 author: flovv (flovv), Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
