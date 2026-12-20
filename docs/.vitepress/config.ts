@@ -8,8 +8,11 @@ export default defineConfig({
     math: true
   },
   head: [
-    ['link', { rel: 'icon', href: '/spotlift/favicon.ico' }],
-    ['meta', { name: 'theme-color', content: '#2563eb' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/spotlift/favicon.svg' }],
+    ['meta', { name: 'theme-color', content: '#0C1F17' }],
+    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
+    ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
+    ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@1,6..72,400;1,6..72,500;1,6..72,600&display=swap' }],
     ['script', { type: 'application/ld+json' }, JSON.stringify({
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
@@ -26,7 +29,8 @@ export default defineConfig({
     })]
   ],
   themeConfig: {
-    siteTitle: 'SpotLift',
+    siteTitle: 'SPOTLIFT',
+    logo: { light: '/logo-light.svg', dark: '/logo-dark.svg', alt: 'SpotLift' },
     search: {
       provider: 'local'
     },

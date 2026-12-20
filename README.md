@@ -1,12 +1,20 @@
-# SpotLift
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/brand/spotlift-wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/public/brand/spotlift-wordmark-light.svg">
+    <img alt="SpotLift" src="docs/public/brand/spotlift-wordmark-light.svg" width="310">
+  </picture>
+</p>
 
-[![CI](https://github.com/flovv/spotlift/actions/workflows/ci_tests.yml/badge.svg)](https://github.com/flovv/spotlift/actions/workflows/ci_tests.yml)
-[![PyPI](https://img.shields.io/pypi/v/spotlift.svg)](https://pypi.org/project/spotlift/)
-[![Python versions](https://img.shields.io/pypi/pyversions/spotlift.svg)](https://pypi.org/project/spotlift/)
-[![Downloads](https://img.shields.io/pypi/dm/spotlift.svg)](https://pypi.org/project/spotlift/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://flovv.github.io/spotlift/)
-[![skills.sh](https://img.shields.io/badge/skills.sh-tv--to--web--measurement-black)](https://skills.sh/flovv/spotlift/tv-to-web-measurement)
+<p align="center">
+  <a href="https://github.com/flovv/spotlift/actions/workflows/ci_tests.yml"><img src="https://github.com/flovv/spotlift/actions/workflows/ci_tests.yml/badge.svg" alt="CI"></a>
+  <a href="https://pypi.org/project/spotlift/"><img src="https://img.shields.io/pypi/v/spotlift.svg?color=1B5E3F" alt="PyPI"></a>
+  <a href="https://pypi.org/project/spotlift/"><img src="https://img.shields.io/pypi/pyversions/spotlift.svg?color=0C1F17" alt="Python versions"></a>
+  <a href="https://pypi.org/project/spotlift/"><img src="https://img.shields.io/pypi/dm/spotlift.svg?color=1B5E3F" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0C1F17.svg" alt="License: MIT"></a>
+  <a href="https://flovv.github.io/spotlift/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-1B5E3F" alt="Docs"></a>
+  <a href="https://skills.sh/flovv/spotlift/tv-to-web-measurement"><img src="https://img.shields.io/badge/skills.sh-tv--to--web--measurement-0C1F17" alt="skills.sh"></a>
+</p>
 
 ## Which TV spots actually drove visitors to your website—and which ones didn't?
 
@@ -16,7 +24,17 @@ When a television commercial airs, people pick up their phones within minutes. M
 
 No tracking pixels. No third-party data transfer. No annual lock-in.
 
-**[View interactive demo](https://flovv.github.io/spotlift/demo/)** · Synthetic campaign · No installation
+<p align="center">
+  <a href="https://flovv.github.io/spotlift/spotlift-cinema.mp4">
+    <img src="docs/public/spotlift-cinema-poster.jpg" alt="Watch the 30-second SpotLift film" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://flovv.github.io/spotlift/spotlift-cinema.mp4"><strong>Watch the 30s film</strong></a> &nbsp;&middot;&nbsp;
+  <a href="https://flovv.github.io/spotlift/demo/"><strong>View interactive demo</strong></a> &nbsp;&middot;&nbsp;
+  <a href="https://flovv.github.io/spotlift/"><strong>Read the docs</strong></a>
+</p>
 
 ---
 

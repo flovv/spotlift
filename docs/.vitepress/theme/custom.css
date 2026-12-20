@@ -1,51 +1,204 @@
+/* SpotLift — "The Studio Signal" Theme (Zero Corporate Blue)
+ * Light: Crisp Chalk (#F6F7F2) + Deep Forest Pine (#0C1F17) + Pine Moss (#1B5E3F)
+ * Dark:  Deep Forest Pine (#0C1F17) + Crisp Chalk (#F6F7F2) + Electric Chartreuse (#B8F227)
+ */
+
 :root {
-  --vp-c-brand-1: #2563eb;
-  --vp-c-brand-2: #3b82f6;
-  --vp-c-brand-3: #60a5fa;
-  --vp-c-brand-soft: rgba(37, 99, 235, 0.14);
+  --sl-pine: #0C1F17;
+  --sl-pine-soft: #142D22;
+  --sl-pine-line: #234235;
+  --sl-chalk: #F6F7F2;
+  --sl-chalk-soft: #ECEFE7;
+  --sl-chartreuse: #B8F227;
+  --sl-moss: #1B5E3F;
+  --sl-moss-hover: #144930;
+  --sl-terracotta: #D95338;
+  --sl-stone: #D6DDD7;
+  --sl-muted-light: #4B5D54;
+  --sl-muted-dark: #93A79C;
+
+  /* Typography */
+  --vp-font-family-base: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --vp-font-family-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+
+  /* Light Mode Canvas & Ink */
+  --vp-c-bg: var(--sl-chalk);
+  --vp-c-bg-alt: var(--sl-chalk-soft);
+  --vp-c-bg-elv: #FFFFFF;
+  --vp-c-bg-soft: var(--sl-chalk-soft);
+  --vp-c-divider: var(--sl-stone);
+  --vp-c-gutter: var(--sl-stone);
+
+  --vp-c-text-1: var(--sl-pine);
+  --vp-c-text-2: var(--sl-muted-light);
+  --vp-c-text-3: #64766C;
+
+  /* Brand Accent (Pine Moss on light — WCAG AAA, never raw Chartreuse text on chalk) */
+  --vp-c-brand-1: var(--sl-moss);
+  --vp-c-brand-2: var(--sl-moss-hover);
+  --vp-c-brand-3: var(--sl-moss);
+  --vp-c-brand-soft: rgba(27, 94, 63, 0.10);
+
+  /* Buttons */
+  --vp-button-brand-bg: var(--sl-pine);
+  --vp-button-brand-border: var(--sl-pine);
+  --vp-button-brand-text: var(--sl-chalk);
+  --vp-button-brand-hover-bg: var(--sl-moss);
+  --vp-button-brand-hover-border: var(--sl-moss);
+  --vp-button-brand-hover-text: var(--sl-chalk);
+
+  --vp-button-alt-bg: transparent;
+  --vp-button-alt-border: var(--sl-pine);
+  --vp-button-alt-text: var(--sl-pine);
+  --vp-button-alt-hover-bg: var(--sl-chalk-soft);
+  --vp-button-alt-hover-border: var(--sl-pine);
+
+  /* Home Hero Name */
+  --vp-home-hero-name-color: var(--sl-pine);
 }
 
 .dark {
-  --vp-c-brand-1: #3b82f6;
-  --vp-c-brand-2: #60a5fa;
-  --vp-c-brand-3: #93c5fd;
-  --vp-c-brand-soft: rgba(59, 130, 246, 0.18);
+  --vp-c-bg: var(--sl-pine);
+  --vp-c-bg-alt: var(--sl-pine-soft);
+  --vp-c-bg-elv: var(--sl-pine-soft);
+  --vp-c-bg-soft: var(--sl-pine-soft);
+  --vp-c-divider: var(--sl-pine-line);
+  --vp-c-gutter: var(--sl-pine-line);
+
+  --vp-c-text-1: var(--sl-chalk);
+  --vp-c-text-2: var(--sl-muted-dark);
+  --vp-c-text-3: #768B80;
+
+  /* Hero Signal (Electric Chartreuse on Deep Forest Pine) */
+  --vp-c-brand-1: var(--sl-chartreuse);
+  --vp-c-brand-2: #A6DC1F;
+  --vp-c-brand-3: #C9F754;
+  --vp-c-brand-soft: rgba(184, 242, 39, 0.14);
+
+  /* Buttons: Electric Chartreuse fill + Deep Forest Pine ink */
+  --vp-button-brand-bg: var(--sl-chartreuse);
+  --vp-button-brand-border: var(--sl-chartreuse);
+  --vp-button-brand-text: var(--sl-pine);
+  --vp-button-brand-hover-bg: #C9F754;
+  --vp-button-brand-hover-border: #C9F754;
+  --vp-button-brand-hover-text: var(--sl-pine);
+
+  --vp-button-alt-bg: transparent;
+  --vp-button-alt-border: var(--sl-pine-line);
+  --vp-button-alt-text: var(--sl-chalk);
+  --vp-button-alt-hover-bg: var(--sl-pine-soft);
+  --vp-button-alt-hover-border: var(--sl-chartreuse);
+
+  --vp-home-hero-name-color: var(--sl-chartreuse);
 }
 
-/* Feature cards polish */
+/* Wordmark in navbar */
+.VPNavBarTitle .title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Sharp editorial hero typography */
+.VPHero .name {
+  font-weight: 800 !important;
+  letter-spacing: -0.04em !important;
+}
+
+.VPHero .text {
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+}
+
+.VPHero .tagline {
+  font-family: "Newsreader", Georgia, serif;
+  font-style: italic;
+  font-size: 1.38rem !important;
+  line-height: 1.45 !important;
+}
+
+/* Flat editorial feature cards — hairline borders, zero drop shadows */
 .VPFeature {
-  border: 1px solid var(--vp-c-bg-soft) !important;
+  border: 1px solid var(--vp-c-divider) !important;
+  border-radius: 4px !important;
   background-color: var(--vp-c-bg-soft) !important;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.18s ease, transform 0.18s ease;
 }
 
 .VPFeature:hover {
   transform: translateY(-2px);
   border-color: var(--vp-c-brand-1) !important;
-  box-shadow: 0 12px 24px -10px rgba(37, 99, 235, 0.15);
 }
 
-/* Table readability */
+/* Cinema video frame on homepage */
+.sl-film-wrap {
+  margin: 2rem 0 2.5rem;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--sl-pine);
+}
+
+.sl-film-wrap video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sl-film-caption {
+  padding: 12px 16px;
+  font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  font-size: 0.82rem;
+  letter-spacing: 0.03em;
+  color: var(--sl-muted-dark);
+  background: var(--sl-pine);
+  border-top: 1px solid var(--sl-pine-line);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Clean tabular tables */
 table {
   width: 100%;
   display: table;
   margin: 1.5rem 0;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
 th {
   background-color: var(--vp-c-bg-soft);
+  font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   font-weight: 600;
   text-align: left;
-  padding: 10px 14px;
+  padding: 11px 14px;
+  border-bottom: 2px solid var(--vp-c-divider);
 }
 
 td {
-  padding: 10px 14px;
+  padding: 11px 14px;
   border-bottom: 1px solid var(--vp-c-divider);
 }
 
-/* Code block tweaks */
+/* Matte code blocks */
 div[class*='language-'] {
-  border-radius: 8px;
+  border-radius: 4px;
+  border: 1px solid var(--vp-c-divider);
+}
+
+/* Badge accent utility */
+.sl-badge {
+  display: inline-block;
+  background: var(--sl-chartreuse);
+  color: var(--sl-pine);
+  font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 4px 10px;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
 }
